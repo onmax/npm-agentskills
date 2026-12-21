@@ -1,9 +1,6 @@
-import type { SkillsManifest } from '../../types'
-import { existsSync, promises as fsp } from 'node:fs'
-import process from 'node:process'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
-import { join, resolve } from 'pathe'
+import { manifestArgs, readManifest } from '../manifest'
 
 export default defineCommand({
   meta: {
@@ -11,29 +8,11 @@ export default defineCommand({
     description: 'List all bundled skills',
   },
   args: {
-    cwd: { type: 'string', description: 'Project root directory', default: '.' },
-    dir: { type: 'string', alias: 'd', description: 'Skills directory', default: 'node_modules/.cache/agentskills' },
+    ...manifestArgs,
     json: { type: 'boolean', alias: 'j', description: 'Output as JSON', default: false },
   },
   async run({ args }) {
-    const cwd = resolve(args.cwd)
-    const skillsDir = resolve(cwd, args.dir)
-    const manifestPath = join(skillsDir, 'manifest.json')
-
-    if (!existsSync(manifestPath)) {
-      consola.warn(`No skills manifest found at ${manifestPath}`)
-      consola.info('Run your build tool first (e.g., `nuxi prepare` for Nuxt)')
-      process.exit(1)
-    }
-
-    let manifest: SkillsManifest
-    try {
-      manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf-8'))
-    }
-    catch {
-      consola.error(`Failed to parse manifest at ${manifestPath}`)
-      process.exit(1)
-    }
+    const { manifest } = await readManifest(args)
 
     if (args.json) {
       console.log(JSON.stringify(manifest, null, 2))
