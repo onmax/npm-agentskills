@@ -1,11 +1,12 @@
-import type { AgentTarget, SkillsManifest } from '../../types'
-import { existsSync, promises as fsp } from 'node:fs'
+import type { AgentTarget } from '../../types'
+import { promises as fsp } from 'node:fs'
 import process from 'node:process'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 import { join, resolve } from 'pathe'
 import { copySkillDir, expandHome } from '../../export'
 import { AGENT_DESTINATIONS } from '../../types'
+import { manifestArgs, readManifest } from '../manifest'
 
 const VALID_TARGETS = Object.keys(AGENT_DESTINATIONS) as AgentTarget[]
 
@@ -15,30 +16,12 @@ export default defineCommand({
     description: 'Export bundled skills to agent-specific directory',
   },
   args: {
-    cwd: { type: 'string', description: 'Project root directory', default: '.' },
-    dir: { type: 'string', alias: 'd', description: 'Skills directory', default: 'node_modules/.cache/agentskills' },
+    ...manifestArgs,
     target: { type: 'string', alias: 't', description: `Agent target: ${VALID_TARGETS.join(', ')}`, default: 'claude' },
     dest: { type: 'string', description: 'Custom destination directory (overrides --target)' },
   },
   async run({ args }) {
-    const cwd = resolve(args.cwd)
-    const skillsDir = resolve(cwd, args.dir)
-    const manifestPath = join(skillsDir, 'manifest.json')
-
-    if (!existsSync(manifestPath)) {
-      consola.warn(`No skills manifest found at ${manifestPath}`)
-      consola.info('Run your build tool first (e.g., `nuxi prepare` for Nuxt)')
-      process.exit(1)
-    }
-
-    let manifest: SkillsManifest
-    try {
-      manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf-8'))
-    }
-    catch {
-      consola.error(`Failed to parse manifest at ${manifestPath}`)
-      process.exit(1)
-    }
+    const { cwd, skillsDir, manifest } = await readManifest(args)
 
     if (manifest.skills.length === 0) {
       consola.info('No bundled skills to export')
